@@ -15,7 +15,7 @@ import numpy as np
 import ps_pb2
 import ps_pb2_grpc
 from config import NUM_KEYS, LR
-from server import ParameterServerServicer
+from ps_server import ParameterServerServicer
 
 
 class PSTestCase(unittest.TestCase):
