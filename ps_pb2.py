@@ -24,23 +24,31 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x08ps.proto\x12\x02ps\"-\n\x08KeyRange\x12\x11\n\tstart_idx\x18\x01 \x01(\x04\x12\x0e\n\x06length\x18\x02 \x01(\x04\"\\\n\x0bPushRequest\x12\x1b\n\x05range\x18\x01 \x01(\x0b\x32\x0c.ps.KeyRange\x12\x13\n\x0bsparse_keys\x18\x02 \x03(\x04\x12\r\n\x05grads\x18\x03 \x03(\x01\x12\x0c\n\x04\x64\x65ps\x18\x04 \x03(\x03\"M\n\x0bPullRequest\x12\x1b\n\x05range\x18\x01 \x01(\x0b\x32\x0c.ps.KeyRange\x12\x13\n\x0bsparse_keys\x18\x02 \x03(\x04\x12\x0c\n\x04\x64\x65ps\x18\x03 \x03(\x03\"\x1f\n\nTaskHandle\x12\x11\n\thandle_id\x18\x01 \x01(\x03\"\x1f\n\x0cWaitResponse\x12\x0f\n\x07weights\x18\x01 \x03(\x01\x32\x8d\x01\n\x0fParameterServer\x12\'\n\x04Push\x12\x0f.ps.PushRequest\x1a\x0e.ps.TaskHandle\x12\'\n\x04Pull\x12\x0f.ps.PullRequest\x1a\x0e.ps.TaskHandle\x12(\n\x04Wait\x12\x0e.ps.TaskHandle\x1a\x10.ps.WaitResponseb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x08ps.proto\x12\x02ps\"\x12\n\x10PartitionRequest\"F\n\x0fServerPartition\x12\x0f\n\x07\x61\x64\x64ress\x18\x01 \x01(\t\x12\x11\n\tstart_idx\x18\x02 \x01(\x04\x12\x0f\n\x07\x65nd_idx\x18\x03 \x01(\x04\"<\n\x11PartitionResponse\x12\'\n\npartitions\x18\x01 \x03(\x0b\x32\x13.ps.ServerPartition\"-\n\x08KeyRange\x12\x11\n\tstart_idx\x18\x01 \x01(\x04\x12\x0e\n\x06length\x18\x02 \x01(\x04\"\\\n\x0bPushRequest\x12\x1b\n\x05range\x18\x01 \x01(\x0b\x32\x0c.ps.KeyRange\x12\x13\n\x0bsparse_keys\x18\x02 \x03(\x04\x12\r\n\x05grads\x18\x03 \x03(\x01\x12\x0c\n\x04\x64\x65ps\x18\x04 \x03(\x03\"M\n\x0bPullRequest\x12\x1b\n\x05range\x18\x01 \x01(\x0b\x32\x0c.ps.KeyRange\x12\x13\n\x0bsparse_keys\x18\x02 \x03(\x04\x12\x0c\n\x04\x64\x65ps\x18\x03 \x03(\x03\"\x1f\n\nTaskHandle\x12\x11\n\thandle_id\x18\x01 \x01(\x03\"\x1f\n\x0cWaitResponse\x12\x0f\n\x07weights\x18\x01 \x03(\x01\x32\x8d\x01\n\x0fParameterServer\x12\'\n\x04Push\x12\x0f.ps.PushRequest\x1a\x0e.ps.TaskHandle\x12\'\n\x04Pull\x12\x0f.ps.PullRequest\x1a\x0e.ps.TaskHandle\x12(\n\x04Wait\x12\x0e.ps.TaskHandle\x1a\x10.ps.WaitResponse2M\n\rServerManager\x12<\n\rGetPartitions\x12\x14.ps.PartitionRequest\x1a\x15.ps.PartitionResponseb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
 _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'ps_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
-  _globals['_KEYRANGE']._serialized_start=16
-  _globals['_KEYRANGE']._serialized_end=61
-  _globals['_PUSHREQUEST']._serialized_start=63
-  _globals['_PUSHREQUEST']._serialized_end=155
-  _globals['_PULLREQUEST']._serialized_start=157
-  _globals['_PULLREQUEST']._serialized_end=234
-  _globals['_TASKHANDLE']._serialized_start=236
-  _globals['_TASKHANDLE']._serialized_end=267
-  _globals['_WAITRESPONSE']._serialized_start=269
-  _globals['_WAITRESPONSE']._serialized_end=300
-  _globals['_PARAMETERSERVER']._serialized_start=303
-  _globals['_PARAMETERSERVER']._serialized_end=444
+  _globals['_PARTITIONREQUEST']._serialized_start=16
+  _globals['_PARTITIONREQUEST']._serialized_end=34
+  _globals['_SERVERPARTITION']._serialized_start=36
+  _globals['_SERVERPARTITION']._serialized_end=106
+  _globals['_PARTITIONRESPONSE']._serialized_start=108
+  _globals['_PARTITIONRESPONSE']._serialized_end=168
+  _globals['_KEYRANGE']._serialized_start=170
+  _globals['_KEYRANGE']._serialized_end=215
+  _globals['_PUSHREQUEST']._serialized_start=217
+  _globals['_PUSHREQUEST']._serialized_end=309
+  _globals['_PULLREQUEST']._serialized_start=311
+  _globals['_PULLREQUEST']._serialized_end=388
+  _globals['_TASKHANDLE']._serialized_start=390
+  _globals['_TASKHANDLE']._serialized_end=421
+  _globals['_WAITRESPONSE']._serialized_start=423
+  _globals['_WAITRESPONSE']._serialized_end=454
+  _globals['_PARAMETERSERVER']._serialized_start=457
+  _globals['_PARAMETERSERVER']._serialized_end=598
+  _globals['_SERVERMANAGER']._serialized_start=600
+  _globals['_SERVERMANAGER']._serialized_end=677
 # @@protoc_insertion_point(module_scope)

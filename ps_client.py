@@ -3,18 +3,22 @@ import numpy as np
 import ps_pb2
 import ps_pb2_grpc
 
-from config import NUM_KEYS
-from partition import get_partitions
+from config import SERVER_MANAGER_ADDRESS
 
 class PSClient:
     def __init__(self):
+        # Fetch the partition map from the Server Manager (Part C2)
+        manager_channel = grpc.insecure_channel(SERVER_MANAGER_ADDRESS)
+        manager_stub = ps_pb2_grpc.ServerManagerStub(manager_channel)
+        response = manager_stub.GetPartitions(ps_pb2.PartitionRequest())
         self.servers = {}
-        for address, start, end in get_partitions():
+        for partition in response.partitions:
+            address = partition.address
             channel = grpc.insecure_channel(address)
             self.servers[address] = {
                 "channel": channel, "stub": ps_pb2_grpc.ParameterServerStub(channel),
-                "start": start, "end": end
-            }
+                "start": partition.start_idx, "end": partition.end_idx}
+        manager_channel.close()
 
     def pull(self, keys=None, start=None, length=None, deps=None):
         if keys is not None:

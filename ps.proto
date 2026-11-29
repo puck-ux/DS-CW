@@ -9,6 +9,23 @@ service ParameterServer {
     rpc Wait (TaskHandle) returns (WaitResponse); // Block caller thread until specific handle is ready
 }
 
+// Server Manager service
+service ServerManager {
+    rpc GetPartitions (PartitionRequest) returns (PartitionResponse);
+}
+
+message PartitionRequest {}
+
+message ServerPartition {
+    string address = 1;
+    uint64 start_idx = 2;
+    uint64 end_idx = 3;
+}
+
+message PartitionResponse {
+    repeated ServerPartition partitions = 1;
+}
+
 // A contiguous segment of the weight vector
 message KeyRange {
     uint64 start_idx = 1;

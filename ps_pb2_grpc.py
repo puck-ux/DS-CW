@@ -185,3 +185,78 @@ class ParameterServer:
             timeout,
             metadata,
             _registered_method=True)
+
+
+class ServerManagerStub:
+    """Server Manager service
+    """
+
+    def __init__(self, channel):
+        """Constructor.
+
+        Args:
+            channel: A grpc.Channel.
+        """
+        self.GetPartitions = channel.unary_unary(
+                '/ps.ServerManager/GetPartitions',
+                request_serializer=ps__pb2.PartitionRequest.SerializeToString,
+                response_deserializer=ps__pb2.PartitionResponse.FromString,
+                _registered_method=True)
+
+
+class ServerManagerServicer:
+    """Server Manager service
+    """
+
+    def GetPartitions(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+
+def add_ServerManagerServicer_to_server(servicer, server):
+    rpc_method_handlers = {
+            'GetPartitions': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetPartitions,
+                    request_deserializer=ps__pb2.PartitionRequest.FromString,
+                    response_serializer=ps__pb2.PartitionResponse.SerializeToString,
+            ),
+    }
+    generic_handler = grpc.method_handlers_generic_handler(
+            'ps.ServerManager', rpc_method_handlers)
+    server.add_generic_rpc_handlers((generic_handler,))
+    server.add_registered_method_handlers('ps.ServerManager', rpc_method_handlers)
+
+
+ # This class is part of an EXPERIMENTAL API.
+class ServerManager:
+    """Server Manager service
+    """
+
+    @staticmethod
+    def GetPartitions(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ps.ServerManager/GetPartitions',
+            ps__pb2.PartitionRequest.SerializeToString,
+            ps__pb2.PartitionResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)

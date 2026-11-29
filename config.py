@@ -17,3 +17,5 @@ SERVER_ADDRESSES = [
     "localhost:50052",
     "localhost:50053"
 ]
+
+SERVER_MANAGER_ADDRESS = "localhost:50050"
