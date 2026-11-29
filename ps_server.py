@@ -1,6 +1,7 @@
 """gRPC interface for the parameter server. Run: python ps_server.py"""
 
 from concurrent import futures
+from multiprocessing import context
 
 import grpc
 import ps_pb2
@@ -8,7 +9,7 @@ import ps_pb2_grpc
 import argparse
 
 from config import DEFAULT_PORT, SERVER_THREADS, NUM_KEYS
-from server import ParameterServer
+from server import ParameterServer, PartitionMismatchError
 
 class ParameterServerServicer(ps_pb2_grpc.ParameterServerServicer):
     def __init__(self, start_key, end_key):
@@ -19,6 +20,8 @@ class ParameterServerServicer(ps_pb2_grpc.ParameterServerServicer):
             handle_id = self.parameter_server.submit_push(request.grads,request.deps)
             return ps_pb2.TaskHandle(handle_id=handle_id)
         
+        except PartitionMismatchError as exc:
+            context.abort(grpc.StatusCode.FAILED_PRECONDITION, str(exc))
         except ValueError as exc:
             context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(exc))
 
@@ -35,7 +38,9 @@ class ParameterServerServicer(ps_pb2_grpc.ParameterServerServicer):
             else:
                 handle_id = self.parameter_server.submit_pull(deps=request.deps)
             return ps_pb2.TaskHandle(handle_id=handle_id)
-
+        
+        except PartitionMismatchError as exc:
+            context.abort(grpc.StatusCode.FAILED_PRECONDITION, str(exc))
         except ValueError as exc:
             context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(exc))
 

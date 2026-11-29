@@ -6,6 +6,10 @@ import numpy as np
 
 from config import NUM_KEYS, LR, SERVER_THREADS
 
+class PartitionMismatchError(ValueError):
+    """Raised when a request targets keys outside this server's partition."""
+    pass
+
 class ParameterServer:
     def __init__(self, start_key=0, end_key=NUM_KEYS):
         self.start_key = start_key
@@ -96,13 +100,17 @@ class ParameterServer:
 
         if keys is not None:
             key_values = list(keys)
-            if any(int(k) != k or k < self.start_key or k >= self.end_key for k in key_values):
-                raise ValueError(f"Keys must be between {self.start_key} and {self.end_key - 1}")
+            if any(int(k) != k for k in key_values): raise ValueError("Keys must be integers")
+            if any(k < 0 or k >= NUM_KEYS for k in key_values):
+                raise ValueError("Keys must be within the global key range")
+            if any(k < self.start_key or k >= self.end_key for k in key_values):
+                raise PartitionMismatchError(f"Server owns keys [{self.start_key}, {self.end_key})")
             selected_keys = np.array(key_values, dtype=np.int64)
 
         elif start is not None and length is not None:
-            if start < self.start_key or length < 0 or start + length > self.end_key:
-                raise ValueError(f"Invalid range [{start}, {start + length}) " f"for partition [{self.start_key}, {self.end_key})")
+            if start < 0 or length < 0 or start + length > NUM_KEYS: raise ValueError("Invalid range outside the global key range")
+            if start < self.start_key or start + length > self.end_key:
+                raise PartitionMismatchError(f"Server owns keys [{self.start_key}, {self.end_key})")
             selected_keys = np.arange(start, start + length, dtype=np.int64)
 
         elif start is None and length is None:
