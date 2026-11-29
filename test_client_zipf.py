@@ -20,7 +20,7 @@ def sample_zipf_keys(rng: np.random.Generator, num_keys: int, sample_size: int, 
 
 def zipf_worker(client_id: int, iterations: int, sample_size: int, alpha: float, key_counts: Counter, lock: threading.Lock):
     rng = np.random.default_rng(SEED + client_id)
-    client = SimulatedClient(client_id, "localhost:8000", w_star, compute_time=0.01)
+    client = SimulatedClient(client_id, w_star, compute_time=0.01)
     try:
         for _ in range(iterations):
             keys = sample_zipf_keys(rng, NUM_KEYS, sample_size, alpha)
@@ -56,7 +56,7 @@ def main():
     print("Coldest 5 sampled keys:", key_counts.most_common()[-5:])
 
     # Check convergence on the 5 hottest keys vs. the entire vector
-    with PSClient("localhost:8000") as ps:
+    with PSClient() as ps:
         final_w = ps.wait(ps.pull(start=0, length=NUM_KEYS))
 
     hot_keys = [k for k, _ in key_counts.most_common(5)]

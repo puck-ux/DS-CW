@@ -7,7 +7,11 @@ import numpy as np
 from config import NUM_KEYS, LR, SERVER_THREADS
 
 class ParameterServer:
-    def __init__(self):
+    def __init__(self, start_key=0, end_key=NUM_KEYS):
+        self.start_key = start_key
+        self.end_key = end_key
+        if start_key < 0 or end_key > NUM_KEYS or start_key >= end_key: raise ValueError("Invalid partition range")
+        
         self.w = np.zeros(NUM_KEYS)    # the model: one weight per key
         self.lock = threading.Lock()   # one request changes the weights at a time
         
@@ -56,7 +60,8 @@ class ParameterServer:
 
             with self.lock: # Retrieve weights after dependencies have completed
                 task = self.tasks[handle_id]
-                weights = self.w[task["keys"]].tolist()
+                local_keys = task["keys"] - self.start_key
+                weights = self.w[local_keys].tolist()
             self._finish_task(handle_id, data=weights)
 
         except Exception as exc:
@@ -74,7 +79,7 @@ class ParameterServer:
                     return
             with self.lock: # Retrieve keys from the Pull dependency
                 pull_task = self.tasks[pull_handle_id]
-                keys = pull_task["keys"].copy()
+                keys = pull_task["keys"].copy() - self.start_key
                 np.add.at(self.w, keys, -LR * grads)
             self._finish_task(handle_id)
 
@@ -91,13 +96,13 @@ class ParameterServer:
 
         if keys is not None:
             key_values = list(keys)
-            if any(int(k) != k or k < 0 or k >= NUM_KEYS for k in key_values):
-                raise ValueError(f"Keys must be between 0 and {NUM_KEYS - 1}")
+            if any(int(k) != k or k < self.start_key or k >= self.end_key for k in key_values):
+                raise ValueError(f"Keys must be between {self.start_key} and {self.end_key - 1}")
             selected_keys = np.array(key_values, dtype=np.int64)
 
         elif start is not None and length is not None:
-            if start < 0 or length < 0 or start + length > NUM_KEYS:
-                raise ValueError(f"Invalid range [{start}, {start + length}) " f"for {NUM_KEYS} keys")
+            if start < self.start_key or length < 0 or start + length > self.end_key:
+                raise ValueError(f"Invalid range [{start}, {start + length}) " f"for partition [{self.start_key}, {self.end_key})")
             selected_keys = np.arange(start, start + length, dtype=np.int64)
 
         elif start is None and length is None:

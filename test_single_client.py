@@ -37,8 +37,8 @@ def run():
             parser.error("Duplicate keys are not allowed")
         access = {"keys": keys}
     
-    # channel to connect to the server - can be made remote
-    with PSClient("localhost:8000") as ps:
+    #channel to connect to the server - can be made remote
+    with PSClient() as ps:
         for _ in range(STEPS):
             pull_handle = ps.pull(**access)
             w = ps.wait(pull_handle)

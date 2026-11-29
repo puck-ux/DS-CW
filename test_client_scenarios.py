@@ -16,7 +16,7 @@ drop_next = set()  # worker IDs that should drop their next step
 
 
 def worker_fn(worker_id: int, iterations: int):
-    client = SimulatedClient(worker_id, "localhost:8000", w_star, compute_time=0.02)
+    client = SimulatedClient(worker_id, w_star, compute_time=0.02)
     completed = 0
     try:
         for it in range(1, iterations + 1):
@@ -90,7 +90,7 @@ def main():
         th.join()
 
     # Verify server weights still converged cleanly toward w_star[:10]
-    with PSClient("localhost:8000") as ps:
+    with PSClient() as ps:
         final_w = ps.wait(ps.pull(start=0, length=10))
     err = np.linalg.norm(final_w - w_star[:10])
     print(f"All threads joined cleanly. Final L2 error on keys [0..9]: {err:.4f}")

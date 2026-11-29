@@ -21,7 +21,7 @@ from ps_server import ParameterServerServicer
 class PSTestCase(unittest.TestCase):
     def setUp(self):
         self.server = grpc.server(futures.ThreadPoolExecutor(max_workers=16))
-        ps_pb2_grpc.add_ParameterServerServicer_to_server(ParameterServerServicer(), self.server)
+        ps_pb2_grpc.add_ParameterServerServicer_to_server(ParameterServerServicer(0, NUM_KEYS), self.server)
         port = self.server.add_insecure_port("127.0.0.1:0")  # port 0 = pick a free one
         self.server.start()
         self.channel = grpc.insecure_channel(f"127.0.0.1:{port}")

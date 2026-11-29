@@ -3,18 +3,16 @@
 from concurrent import futures
 
 import grpc
-
 import ps_pb2
 import ps_pb2_grpc
+import argparse
 
-from config import DEFAULT_PORT, SERVER_THREADS
+from config import DEFAULT_PORT, SERVER_THREADS, NUM_KEYS
 from server import ParameterServer
 
-
 class ParameterServerServicer(ps_pb2_grpc.ParameterServerServicer):
-    def __init__(self):
-        self.parameter_server = ParameterServer()
-
+    def __init__(self, start_key, end_key):
+        self.parameter_server = ParameterServer(start_key, end_key)
 
     def Push(self, request, context):
         try:
@@ -23,7 +21,6 @@ class ParameterServerServicer(ps_pb2_grpc.ParameterServerServicer):
         
         except ValueError as exc:
             context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(exc))
-
 
     def Pull(self, request, context):
         try:
@@ -42,7 +39,6 @@ class ParameterServerServicer(ps_pb2_grpc.ParameterServerServicer):
         except ValueError as exc:
             context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(exc))
 
-
     def Wait(self, request, context):
         try:
             weights = self.parameter_server.wait_task(request.handle_id)
@@ -50,15 +46,20 @@ class ParameterServerServicer(ps_pb2_grpc.ParameterServerServicer):
         except KeyError as exc: context.abort(grpc.StatusCode.NOT_FOUND, str(exc))
         except RuntimeError as exc: context.abort(grpc.StatusCode.INTERNAL, str(exc))
 
-
-def serve(port=DEFAULT_PORT):
+def serve(port=DEFAULT_PORT, start_key=0, end_key=NUM_KEYS):
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=SERVER_THREADS))
-    ps_pb2_grpc.add_ParameterServerServicer_to_server(ParameterServerServicer(),server)
+    servicer = ParameterServerServicer(start_key, end_key)
+    ps_pb2_grpc.add_ParameterServerServicer_to_server(servicer, server)
     server.add_insecure_port(f"[::]:{port}")
-    print(f"Server starts on port {port}")
+    print(f"Server starts on port {port}, "f"owning keys [{start_key}, {end_key})")
     server.start()
     server.wait_for_termination()
 
-
 if __name__ == "__main__":
-    serve()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("port", type=int, nargs="?", default=DEFAULT_PORT)
+    parser.add_argument("start_key", type=int, nargs="?", default=0)
+    parser.add_argument("end_key", type=int, nargs="?", default=NUM_KEYS)
+
+    args = parser.parse_args()
+    serve(args.port, args.start_key, args.end_key)

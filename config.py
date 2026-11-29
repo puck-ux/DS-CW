@@ -10,3 +10,10 @@ DEFAULT_HOST = "0.0.0.0"
 DEFAULT_PORT = 8000
 DEFAULT_ADDRESS = "localhost:8000"
 SERVER_THREADS = 64
+
+# Server addresses, in partition order.
+SERVER_ADDRESSES = [
+    "localhost:50051",
+    "localhost:50052",
+    "localhost:50053"
+]

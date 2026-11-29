@@ -4,9 +4,9 @@ import numpy as np
 from ps_client import PSClient
 
 class SimulatedClient:
-    def __init__(self, client_id, address, w_star, compute_time=0.01):
+    def __init__(self, client_id, w_star, compute_time=0.01):
         self.client_id = client_id
-        self.client = PSClient(address)
+        self.client = PSClient()
         self.w_star = w_star
         self.compute_time = compute_time
 

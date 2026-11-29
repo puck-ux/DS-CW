@@ -4,7 +4,7 @@ import time
 from ps_client import PSClient
 
 def client_worker(client_id):
-    with PSClient("localhost:8000") as client:
+    with PSClient() as client:
         print(f"Client {client_id}: submitting Pull")
 
         pull = client.pull(start=0, length=5)
@@ -34,7 +34,7 @@ for thread in threads:
     
 
 # Check the final weights after all clients have finished.
-with PSClient("localhost:8000") as client:
+with PSClient() as client:
     pull = client.pull(start=0, length=5)
     final_weights = client.wait(pull)
 

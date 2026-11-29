@@ -9,7 +9,7 @@ from ps_client import PSClient
 w_star = np.random.default_rng(SEED).normal(size=NUM_KEYS)
 
 def client_worker(client_id, compute_time):
-    client = SimulatedClient(client_id,"localhost:8000",w_star,compute_time)
+    client = SimulatedClient(client_id,w_star,compute_time)
     try:
         for iteration in range(5):
             #print(f"Worker {client_id}: starting iteration {iteration + 1}", flush=True)
@@ -22,7 +22,7 @@ compute_times = [0.01, 0.01, 0.01, 0.01, 0.01]
 compute_times[2] += 0.2  # Worker 2 is the straggler
 
 # Get initial server weights before workers start.
-with PSClient("localhost:8000") as ps:
+with PSClient() as ps:
     pull = ps.pull(start=0, length=5)
     initial_weights = ps.wait(pull)
 
@@ -41,7 +41,7 @@ for thread in threads:
     thread.join()
 
 # Get final server weights after all workers finish.
-with PSClient("localhost:8000") as ps:
+with PSClient() as ps:
     pull = ps.pull(start=0, length=5)
     final_weights = ps.wait(pull)
 
