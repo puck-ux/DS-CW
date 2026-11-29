@@ -1,0 +1,9 @@
+{
+    "scenario": [
+        {
+            "at_sec": 0.2,
+            "action": "drop",
+            "drop_prob": 0.5
+        }
+    ]
+}

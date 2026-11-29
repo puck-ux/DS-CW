@@ -1,0 +1,13 @@
+{
+    "scenario": [
+        {
+            "at_sec": 0.2,
+            "action": "kill",
+            "worker_id": 0
+        },
+        {
+            "at_sec": 0.3,
+            "action": "add"
+        }
+    ]
+}

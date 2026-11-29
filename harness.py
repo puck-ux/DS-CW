@@ -19,7 +19,7 @@ from ps_client import PSClient
 @dataclass
 class MetricsCollector:
     lock: threading.Lock = field(default_factory=threading.Lock)
-
+    
     # End-to-end Pull/Wait and Push/Wait operation latencies.
     latencies_ms: list = field(default_factory=list)
 
@@ -34,6 +34,8 @@ class MetricsCollector:
     convergence_history: list = field(default_factory=list)
     scenario_events: list = field(default_factory=list)
     worker_errors: list = field(default_factory=list)
+    
+    recovery_times_ms: list = field(default_factory=list)
 
     def record_operation(self, latency_ms, sent, received):
         with self.lock:
@@ -53,6 +55,7 @@ class MetricsCollector:
     def record_convergence(self, elapsed_s, l2_error, rmse):
         with self.lock:
             self.convergence_history.append({
+                "completed_iterations": self.completed_iterations,
                 "elapsed_sec": float(elapsed_s),
                 "l2_error": float(l2_error),
                 "rmse": float(rmse),
@@ -71,6 +74,10 @@ class MetricsCollector:
                 "worker_id": int(worker_id),
                 "error": str(error),
             })
+            
+    def record_recovery(self, recovery_ms):
+        with self.lock:
+            self.recovery_times_ms.append(float(recovery_ms))
 
 
 # ---------------------------------------------------------------------------
@@ -114,6 +121,8 @@ class ScenarioController:
         self.extra_delay_ms = 0.0
         self.drop_prob = 0.0
         self.next_worker_id = initial_workers
+        self.pending_recovery_start = None
+        self.recovery_worker_ids = {}
 
     def is_killed(self, worker_id):
         with self.lock:
@@ -122,6 +131,7 @@ class ScenarioController:
     def kill_worker(self, worker_id):
         with self.lock:
             self.killed_workers.add(worker_id)
+            self.pending_recovery_start = time.perf_counter()
 
     def set_delay(self, delay_ms):
         with self.lock:
@@ -140,6 +150,18 @@ class ScenarioController:
             worker_id = self.next_worker_id
             self.next_worker_id += 1
             return worker_id
+        
+    def register_replacement(self, worker_id):
+        with self.lock:
+            if self.pending_recovery_start is not None:
+                self.recovery_worker_ids[worker_id] = (
+                    self.pending_recovery_start
+                )
+                self.pending_recovery_start = None
+
+    def complete_recovery(self, worker_id):
+        with self.lock:
+            return self.recovery_worker_ids.pop(worker_id, None)
 
 
 # ---------------------------------------------------------------------------
@@ -287,6 +309,13 @@ def worker_loop(
                 )
 
                 metrics.record_iteration()
+                
+                # Measures time from worker kill to the replacement's first
+                # completed iteration, not full system throughput recovery.
+                recovery_start = controller.complete_recovery(worker_id)
+                if recovery_start is not None:
+                    recovery_ms = (time.perf_counter() - recovery_start) * 1000.0
+                    metrics.record_recovery(recovery_ms)
 
                 # -------------------------------------------------------
                 # 4. Periodic convergence evaluation
@@ -355,6 +384,7 @@ def run_scenario_script(
 
         elif action == "add":
             worker_id = controller.allocate_worker_id()
+            controller.register_replacement(worker_id)
 
             thread = threading.Thread(
                 target=worker_loop,
@@ -664,6 +694,7 @@ def main():
 
         convergence_history = list(metrics.convergence_history)
         scenario_events = list(metrics.scenario_events)
+        recovery_times_ms = list(metrics.recovery_times_ms)
         worker_errors = list(metrics.worker_errors)
 
     if latency_samples:
@@ -719,6 +750,13 @@ def main():
 
         "convergence_history": convergence_history,
         "scenario_events": scenario_events,
+        "recovery_times_ms": [
+            round(value, 3) for value in recovery_times_ms
+        ],
+        "mean_recovery_time_ms": (
+            round(float(np.mean(recovery_times_ms)), 3)
+            if recovery_times_ms else None
+        ),
         "worker_errors": worker_errors,
     }
 

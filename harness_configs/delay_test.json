@@ -1,0 +1,9 @@
+{
+    "scenario": [
+        {
+            "at_sec": 0.2,
+            "action": "delay",
+            "delay_ms": 100
+        }
+    ]
+}

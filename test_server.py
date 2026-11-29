@@ -218,7 +218,62 @@ class TestErrorHandling(PSTestCase):
     def test_wait_on_unknown_handle_is_not_found(self):
         self.assert_rpc_error(grpc.StatusCode.NOT_FOUND,
                               self.stub.Wait, ps_pb2.TaskHandle(handle_id=424242))
+        
 
+class TestSequentialCorrectness(PSTestCase):
+    def test_weights_follow_expected_convergence(self):
+        steps = 10
+        w_star = np.ones(NUM_KEYS)
+
+        for _ in range(steps):
+            # Pull all current weights.
+            handle, weights = self.pull_range(0, NUM_KEYS)
+
+            # Calculate gradient towards the target.
+            gradients = weights - w_star
+
+            # Push and wait before the next iteration.
+            self.push(gradients, handle)
+
+        # Compare actual error against theoretical error.
+        actual_error = np.linalg.norm(self.all_weights() - w_star)
+        expected_error = (1 - LR) ** steps * np.linalg.norm(w_star)
+
+        np.testing.assert_allclose(
+            actual_error,
+            expected_error,
+            rtol=1e-5
+        )
+
+    def test_multi_worker_synchronous_oracle(self):
+        workers = 2
+        rounds = 10
+        w_star = np.ones(NUM_KEYS)
+
+        assert 0 < LR * workers < 2, "Learning rate does not satisfy convergence condition"
+
+        for _ in range(rounds):
+            # All workers pull before any worker pushes.
+            worker_data = [
+                self.pull_range(0, NUM_KEYS)
+                for _ in range(workers)
+            ]
+
+            # Each worker computes gradients from its pulled snapshot.
+            for handle, weights in worker_data:
+                gradients = weights - w_star
+                self.push(gradients, handle)
+
+        actual_error = np.linalg.norm(self.all_weights() - w_star)
+        initial_error = np.linalg.norm(w_star)
+        expected_error = abs(1 - LR * workers) ** rounds * initial_error
+
+        np.testing.assert_allclose(
+            actual_error,
+            expected_error,
+            rtol=1e-5,
+            atol=1e-8
+        )
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
