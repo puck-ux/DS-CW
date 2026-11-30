@@ -8,6 +8,12 @@ SEED = 0  # seed for the hidden target vector
 
 NUM_WORKERS = 2
 
+# TAU controls how far ahead a worker can progress relative to the slowest worker.
+# TAU = 0: wait for all workers to complete the previous iteration.
+# TAU > 0: allow bounded staleness.
+# TAU = infinity: do not wait for other workers.
+TAU = float("inf")
+
 DEFAULT_HOST = "0.0.0.0"
 DEFAULT_PORT = 8000
 DEFAULT_ADDRESS = "localhost:8000"

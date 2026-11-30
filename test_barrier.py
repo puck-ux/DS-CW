@@ -12,21 +12,31 @@ worker0_ready = threading.Event()
 
 def worker0():
     with PSClient(worker_id=0) as ps:
+        # Iteration 0
         pull = ps.pull(start=10, length=2)
         weights = ps.wait(pull)
-
         push = ps.push(np.ones(2), deps=[pull])
         ps.wait(push)
 
         log("Worker 0 finished iteration 0")
 
+        # Iteration 1
+        pull = ps.pull(start=10, length=2)
+        weights = ps.wait(pull)
+        push = ps.push(np.ones(2), deps=[pull])
+        ps.wait(push)
+
+        log("Worker 0 finished iteration 1")
+
+        # Tell worker 1 that worker 0 has reached iteration 2.
         worker0_ready.set()
 
-        log("Worker 0 attempting iteration 1 Pull...")
+        # Iteration 2: should block until worker 1 completes iteration 0.
+        log("Worker 0 attempting iteration 2 Pull...")
         pull = ps.pull(start=10, length=2)
         weights = ps.wait(pull)
 
-        log("Worker 0 iteration 1 Pull completed")
+        log("Worker 0 iteration 2 Pull completed")
 
 def worker1():
     with PSClient(worker_id=1) as ps:

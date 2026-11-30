@@ -4,7 +4,7 @@ from concurrent import futures
 
 import numpy as np
 
-from config import NUM_KEYS, LR, SERVER_THREADS, NUM_WORKERS
+from config import NUM_KEYS, LR, SERVER_THREADS, NUM_WORKERS, TAU
 
 class PartitionMismatchError(ValueError):
     """Raised when a request targets keys outside this server's partition."""
@@ -96,8 +96,9 @@ class ParameterServer:
     def _execute_pull(self, handle_id, dependency_ids):
         try:
             with self.lock: iteration = self.tasks[handle_id]["iteration"]
-            with self.iteration_condition:
-                self.iteration_condition.wait_for(lambda: self.completed_iteration >= iteration - 1)
+            with self.iteration_condition: # Wait until the global staleness limit is satisfied before allowing the Pull.
+                self.iteration_condition.wait_for( 
+                    lambda: TAU == float("inf") or self.completed_iteration >= iteration - 1 - TAU)
                 
             for dep_id in dependency_ids: # Wait for every declared dependency to complete
                 with self.lock: dependency_task = self.tasks[dep_id]
