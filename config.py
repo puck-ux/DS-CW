@@ -6,7 +6,7 @@ LR = 0.05
 STEPS = 50
 SEED = 0  # seed for the hidden target vector
 
-NUM_WORKERS = 4
+NUM_WORKERS = 2
 
 DEFAULT_HOST = "0.0.0.0"
 DEFAULT_PORT = 8000

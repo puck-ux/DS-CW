@@ -27,6 +27,7 @@ class ParameterServer:
         self.tasks = {}  # # Maps handle IDs to task information (type, data, keys, done, error)
         self.task_executor = futures.ThreadPoolExecutor(max_workers=SERVER_THREADS) # Executes submitted tasks in background threads
         
+        self.worker_completed_iterations = [-1] * NUM_WORKERS # Tracks the highest iteration number completed by each worker
         self.completed_iteration = -1 # Tracks the highest iteration number that has been fully processed (all tasks for that iteration completed)
         self.iteration_condition = threading.Condition(self.lock) # lets tasks wait until the server reaches a particular iteration.
         
@@ -154,7 +155,8 @@ class ParameterServer:
                 self.tasks[handle_id]["data"] = None
                 self.tasks[handle_id]["error"] = None
                 self.tasks[handle_id]["done"].set()
-                self.completed_iteration = max(self.completed_iteration, iteration)
+                self.worker_completed_iterations[worker_id] = max(self.worker_completed_iterations[worker_id],iteration)
+                self.completed_iteration = min(self.worker_completed_iterations)
                 self.iteration_condition.notify_all()
 
         except Exception as exc:
