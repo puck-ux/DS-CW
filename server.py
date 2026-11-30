@@ -4,7 +4,7 @@ from concurrent import futures
 
 import numpy as np
 
-from config import NUM_KEYS, LR, SERVER_THREADS
+from config import NUM_KEYS, LR, SERVER_THREADS, NUM_WORKERS
 
 class PartitionMismatchError(ValueError):
     """Raised when a request targets keys outside this server's partition."""
@@ -15,6 +15,9 @@ class ParameterServer:
         self.start_key = start_key
         self.end_key = end_key
         if start_key < 0 or end_key > NUM_KEYS or start_key >= end_key: raise ValueError("Invalid partition range")
+        self.range_clocks = [
+            {"start": start_key, "end": end_key, "clock": [0] * NUM_WORKERS}
+        ]
         
         self.w = np.zeros(NUM_KEYS)    # the model: one weight per key
         self.lock = threading.Lock()   # one request changes the weights at a time
@@ -26,6 +29,40 @@ class ParameterServer:
         
         self.completed_iteration = -1 # Tracks the highest iteration number that has been fully processed (all tasks for that iteration completed)
         self.iteration_condition = threading.Condition(self.lock) # lets tasks wait until the server reaches a particular iteration.
+        
+    def _split_and_increment_range(self, start, end, worker_id):
+        if not 0 <= worker_id < NUM_WORKERS: raise ValueError("Invalid worker ID")
+        new_ranges = []
+        with self.lock:
+            for current in self.range_clocks:
+                r_start = current["start"]
+                r_end = current["end"]
+                clock = current["clock"]
+                # No overlap: preserve the existing range.
+                if end <= r_start or start >= r_end:
+                    new_ranges.append(current)
+                    continue
+                # Preserve the section before the Push range.
+                if r_start < start:
+                    new_ranges.append({"start": r_start,"end": start,"clock": clock.copy()})
+                # Add the overlapping section with an incremented clock.
+                overlap_start = max(r_start, start)
+                overlap_end = min(r_end, end)
+                updated_clock = clock.copy()
+                updated_clock[worker_id] += 1
+                new_ranges.append({"start": overlap_start,"end": overlap_end,"clock": updated_clock})
+                # Preserve the section after the Push range.
+                if end < r_end: new_ranges.append({"start": end,"end": r_end,"clock": clock.copy()})
+            merged_ranges = []
+            for current in new_ranges:
+                if (merged_ranges
+                    and merged_ranges[-1]["end"] == current["start"]
+                    and merged_ranges[-1]["clock"] == current["clock"]):
+                    merged_ranges[-1]["end"] = current["end"]
+                else:
+                    merged_ranges.append(current)
+
+            self.range_clocks = merged_ranges
         
     def _create_task_handle(self, task_type, keys=None, iteration=0):
         with self.lock:
@@ -91,9 +128,28 @@ class ParameterServer:
             with self.lock: # Retrieve keys from the Pull dependency
                 pull_task = self.tasks[pull_handle_id]
                 keys = pull_task["keys"].copy() - self.start_key
+                worker_id = self.tasks[handle_id]["worker_id"]
+
                 np.add.at(self.w, keys, -LR * grads)
+
+            if len(keys) > 0:
+                sorted_keys = np.sort(keys)
+                splits = np.where(np.diff(sorted_keys) > 1)[0] + 1
+                key_groups = np.split(sorted_keys, splits)
+
+                for group in key_groups:
+                    start = int(group[0]) + self.start_key
+                    end = int(group[-1]) + self.start_key + 1
+                    self._split_and_increment_range(start, end, worker_id)
+                    
+                with self.lock:
+                    print(
+                        f"Worker {worker_id}: "
+                        f"{len(self.range_clocks)} clock ranges, "
+                        f"{len(self.range_clocks) * NUM_WORKERS} counters"
+                    )
             
-            with self.iteration_condition:
+            with self.iteration_condition: # Notify any tasks waiting for this iteration to complete
                 iteration = self.tasks[handle_id]["iteration"]
                 self.tasks[handle_id]["data"] = None
                 self.tasks[handle_id]["error"] = None
@@ -142,9 +198,10 @@ class ParameterServer:
         return handle_id
     
     
-    def submit_push(self, grads, deps, iteration=0):
+    def submit_push(self, grads, deps, iteration=0, worker_id=0):
         dependency_ids = list(deps)
         if not dependency_ids: raise ValueError("Push requires at least one dependency")
+        if not 0 <= worker_id < NUM_WORKERS: raise ValueError("Invalid worker ID")
         dependency_tasks = self._validate_dependencies(dependency_ids)
         
         pull_dependencies = [
@@ -163,6 +220,7 @@ class ParameterServer:
         if len(grads) != len(pull_task["keys"]): raise ValueError("Gradient count does not match the pulled keys")
         
         handle_id = self._create_task_handle("push", iteration=iteration)
+        with self.lock: self.tasks[handle_id]["worker_id"] = worker_id
         self.task_executor.submit(
             self._execute_push,
             handle_id,

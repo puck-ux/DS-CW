@@ -4,7 +4,7 @@ import time
 from ps_client import PSClient
 
 def client_worker(client_id):
-    with PSClient() as client:
+    with PSClient(worker_id=client_id) as client:
         print(f"Client {client_id}: submitting Pull")
 
         pull = client.pull(start=0, length=5)

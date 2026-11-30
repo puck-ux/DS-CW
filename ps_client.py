@@ -7,7 +7,8 @@ from config import SERVER_MANAGER_ADDRESS
 from concurrent.futures import ThreadPoolExecutor
 
 class PSClient:
-    def __init__(self):
+    def __init__(self, worker_id):
+        self.worker_id = worker_id
         self.iteration = 0
         # Fetch the partition map from the Server Manager (Part C2)
         manager_channel = grpc.insecure_channel(SERVER_MANAGER_ADDRESS)
@@ -100,7 +101,8 @@ class PSClient:
                 request = ps_pb2.PushRequest(
                     grads=server_grads.tolist(),
                     deps=[part["handle"].handle_id],
-                    iteration=pull_handle["iteration"]
+                    iteration=pull_handle["iteration"],
+                    worker_id=self.worker_id
                 )
                 future = executor.submit(server["stub"].Push, request)
                 futures.append((address, future))

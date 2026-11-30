@@ -20,7 +20,8 @@ class ParameterServerServicer(ps_pb2_grpc.ParameterServerServicer):
             handle_id = self.parameter_server.submit_push(
                 request.grads,
                 request.deps, 
-                iteration=request.iteration
+                iteration=request.iteration,
+                worker_id=request.worker_id
             )
             return ps_pb2.TaskHandle(handle_id=handle_id)
         

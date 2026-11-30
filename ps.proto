@@ -38,6 +38,7 @@ message PushRequest {
     repeated double grads = 3;
     repeated int64 deps = 4; // Part A3: List of prior Task Handle IDs this push must wait for
     int64 iteration = 5; // Part C3
+    uint32 worker_id = 6;
 }
 
 message PullRequest {

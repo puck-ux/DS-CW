@@ -38,7 +38,7 @@ def run():
         access = {"keys": keys}
     
     #channel to connect to the server - can be made remote
-    with PSClient() as ps:
+    with PSClient(worker_id=0) as ps:
         for _ in range(STEPS):
             pull_handle = ps.pull(**access)
             w = ps.wait(pull_handle)
