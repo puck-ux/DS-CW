@@ -24,8 +24,10 @@ class ParameterServer:
         self.tasks = {}  # # Maps handle IDs to task information (type, data, keys, done, error)
         self.task_executor = futures.ThreadPoolExecutor(max_workers=SERVER_THREADS) # Executes submitted tasks in background threads
         
+        self.completed_iteration = -1 # Tracks the highest iteration number that has been fully processed (all tasks for that iteration completed)
+        self.iteration_condition = threading.Condition(self.lock) # lets tasks wait until the server reaches a particular iteration.
         
-    def _create_task_handle(self, task_type, keys=None):
+    def _create_task_handle(self, task_type, keys=None, iteration=0):
         with self.lock:
             self.task_handle_counter += 1
             next_task_handle_id = self.task_handle_counter
@@ -33,6 +35,7 @@ class ParameterServer:
                 "type": task_type,
                 "data": None,
                 "keys": keys,
+                "iteration": iteration,
                 "done": threading.Event(),
                 "error": None
             }
@@ -54,6 +57,10 @@ class ParameterServer:
     
     def _execute_pull(self, handle_id, dependency_ids):
         try:
+            with self.lock: iteration = self.tasks[handle_id]["iteration"]
+            with self.iteration_condition:
+                self.iteration_condition.wait_for(lambda: self.completed_iteration >= iteration - 1)
+                
             for dep_id in dependency_ids: # Wait for every declared dependency to complete
                 with self.lock: dependency_task = self.tasks[dep_id]
                 dependency_task["done"].wait()
@@ -85,13 +92,20 @@ class ParameterServer:
                 pull_task = self.tasks[pull_handle_id]
                 keys = pull_task["keys"].copy() - self.start_key
                 np.add.at(self.w, keys, -LR * grads)
-            self._finish_task(handle_id)
+            
+            with self.iteration_condition:
+                iteration = self.tasks[handle_id]["iteration"]
+                self.tasks[handle_id]["data"] = None
+                self.tasks[handle_id]["error"] = None
+                self.tasks[handle_id]["done"].set()
+                self.completed_iteration = max(self.completed_iteration, iteration)
+                self.iteration_condition.notify_all()
 
         except Exception as exc:
             self._finish_task(handle_id, error=exc)
             
     
-    def submit_pull(self, keys=None, start=None, length=None, deps=None):
+    def submit_pull(self, keys=None, start=None, length=None, deps=None, iteration=0):
         dependency_ids = list(deps or [])
         self._validate_dependencies(dependency_ids)
 
@@ -119,7 +133,7 @@ class ParameterServer:
         else:
             raise ValueError("Both start and length must be provided")
 
-        handle_id = self._create_task_handle("pull", selected_keys.copy())
+        handle_id = self._create_task_handle("pull", selected_keys.copy(), iteration)
         self.task_executor.submit(
             self._execute_pull,
             handle_id,
@@ -128,7 +142,7 @@ class ParameterServer:
         return handle_id
     
     
-    def submit_push(self, grads, deps):
+    def submit_push(self, grads, deps, iteration=0):
         dependency_ids = list(deps)
         if not dependency_ids: raise ValueError("Push requires at least one dependency")
         dependency_tasks = self._validate_dependencies(dependency_ids)
@@ -148,7 +162,7 @@ class ParameterServer:
         )
         if len(grads) != len(pull_task["keys"]): raise ValueError("Gradient count does not match the pulled keys")
         
-        handle_id = self._create_task_handle("push")
+        handle_id = self._create_task_handle("push", iteration=iteration)
         self.task_executor.submit(
             self._execute_push,
             handle_id,

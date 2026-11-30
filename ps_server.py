@@ -17,7 +17,11 @@ class ParameterServerServicer(ps_pb2_grpc.ParameterServerServicer):
 
     def Push(self, request, context):
         try:
-            handle_id = self.parameter_server.submit_push(request.grads,request.deps)
+            handle_id = self.parameter_server.submit_push(
+                request.grads,
+                request.deps, 
+                iteration=request.iteration
+            )
             return ps_pb2.TaskHandle(handle_id=handle_id)
         
         except PartitionMismatchError as exc:
@@ -28,15 +32,22 @@ class ParameterServerServicer(ps_pb2_grpc.ParameterServerServicer):
     def Pull(self, request, context):
         try:
             if request.sparse_keys:
-                handle_id = self.parameter_server.submit_pull(keys=request.sparse_keys,deps=request.deps)
+                handle_id = self.parameter_server.submit_pull(
+                    keys=request.sparse_keys,
+                    deps=request.deps, 
+                    iteration=request.iteration)
             elif request.HasField("range"):
                 handle_id = self.parameter_server.submit_pull(
                     start=request.range.start_idx,
                     length=request.range.length,
-                    deps=request.deps
+                    deps=request.deps,
+                    iteration=request.iteration
                 )
             else:
-                handle_id = self.parameter_server.submit_pull(deps=request.deps)
+                handle_id = self.parameter_server.submit_pull(
+                    deps=request.deps, 
+                    iteration=request.iteration
+                )
             return ps_pb2.TaskHandle(handle_id=handle_id)
         
         except PartitionMismatchError as exc:

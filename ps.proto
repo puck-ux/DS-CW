@@ -37,12 +37,14 @@ message PushRequest {
     repeated uint64 sparse_keys = 2; 
     repeated double grads = 3;
     repeated int64 deps = 4; // Part A3: List of prior Task Handle IDs this push must wait for
+    int64 iteration = 5; // Part C3
 }
 
 message PullRequest {
     KeyRange range = 1;
     repeated uint64 sparse_keys = 2;
     repeated int64 deps = 3;
+    int64 iteration = 4; // Part C3
 }
 
 message TaskHandle {

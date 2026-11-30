@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 class PSClient:
     def __init__(self):
+        self.iteration = 0
         # Fetch the partition map from the Server Manager (Part C2)
         manager_channel = grpc.insecure_channel(SERVER_MANAGER_ADDRESS)
         manager_stub = ps_pb2_grpc.ServerManagerStub(manager_channel)
@@ -51,9 +52,19 @@ class PSClient:
                 for address, server in self.servers.items():
                     mask = (keys >= server["start"]) & (keys < server["end"])
                     positions = np.where(mask)[0]
-                    if len(positions) == 0: continue
-                    server_keys = keys[positions]
-                    request = ps_pb2.PullRequest(sparse_keys=server_keys.tolist())
+                    if len(positions) == 0:
+                        request = ps_pb2.PullRequest(
+                            range=ps_pb2.KeyRange(start_idx=server["start"],length=0),
+                            deps=deps or [],
+                            iteration=self.iteration
+                        )
+                    else:
+                        server_keys = keys[positions]
+                        request = ps_pb2.PullRequest(
+                            sparse_keys=server_keys.tolist(),
+                            deps=deps or [],
+                            iteration=self.iteration
+                        )
                     requests.append((address, positions, request))
                     
                 with ThreadPoolExecutor(max_workers=len(requests)) as executor:
@@ -66,7 +77,7 @@ class PSClient:
                         handle = future.result()
                         parts.append({"address": address,"handle": handle,"positions": positions})
                         
-                return {"type": "pull", "keys": keys, "parts": parts}
+                return {"type": "pull", "keys": keys, "parts": parts, "iteration": self.iteration}
 
             except grpc.RpcError as exc:
                 if exc.code() != grpc.StatusCode.FAILED_PRECONDITION or attempt == 1:
@@ -78,8 +89,7 @@ class PSClient:
         pull_handle = deps[0]
         grads = np.asarray(grads)
         if len(grads) != len(pull_handle["keys"]): raise ValueError("Gradient count must match the number of pulled keys")
-        if not pull_handle["parts"]: return {"type": "push", "parts": []}
-        
+                
         parts = []
         with ThreadPoolExecutor(max_workers=len(pull_handle["parts"])) as executor:
             futures = []
@@ -87,7 +97,11 @@ class PSClient:
                 address = part["address"]
                 server = self.servers[address]
                 server_grads = grads[part["positions"]]
-                request = ps_pb2.PushRequest(grads=server_grads.tolist(),deps=[part["handle"].handle_id])
+                request = ps_pb2.PushRequest(
+                    grads=server_grads.tolist(),
+                    deps=[part["handle"].handle_id],
+                    iteration=pull_handle["iteration"]
+                )
                 future = executor.submit(server["stub"].Push, request)
                 futures.append((address, future))
             for address, future in futures:
@@ -109,6 +123,7 @@ class PSClient:
             for part in handle["parts"]:
                 address = part["address"]
                 self.servers[address]["stub"].Wait(part["handle"])
+            self.iteration += 1
 
     def close(self):
         for server in self.servers.values():
